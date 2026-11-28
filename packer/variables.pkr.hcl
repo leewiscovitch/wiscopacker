@@ -102,6 +102,16 @@ variable "virtio_iso_checksum" {
   description = "Its checksum, e.g. sha256:<64 hex digits>."
 }
 
+variable "answer_file" {
+  type        = string
+  description = "Which Windows: the folder of packer/answer-files whose autounattend.xml Setup reads. server-2025 (Server 2025, with the desktop or Core) or windows-11. image_name must be an edition of that Windows."
+
+  validation {
+    condition     = contains(["server-2025", "windows-11"], var.answer_file)
+    error_message = "The answer_file must be server-2025 or windows-11 (a folder of packer/answer-files)."
+  }
+}
+
 variable "image_name" {
   type        = string
   description = "The edition to install: its name inside the ISO's sources/install.wim (wiminfo or dism /Get-WimInfo list them)."

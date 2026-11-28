@@ -1,5 +1,6 @@
-# Windows Server 2025 as a Proxmox VE template. The steps, and why each is there: docs/build.md.
-#   packer build -only "*.server-2025" -var-file <your>.pkrvars.hcl packer/
+# A Windows template on Proxmox VE: Windows Server 2025 (with the desktop, or Core) or Windows 11, by the
+# answer file (variable answer_file) and the edition (image_name). The steps, and why each is there: docs/build.md.
+#   packer build -var-file <your>.pkrvars.hcl packer/
 
 locals {
   # This folder as a full path: a relative one is read from where packer was started for some arguments
@@ -32,7 +33,7 @@ locals {
   ]
 }
 
-source "proxmox-iso" "server-2025" {
+source "proxmox-iso" "windows" {
   # --- The API ---
   proxmox_url              = var.proxmox_url
   username                 = var.proxmox_token_id
@@ -48,7 +49,7 @@ source "proxmox-iso" "server-2025" {
   template_name        = var.template_name
   template_description = coalesce(var.template_description, "${var.image_name}, built ${formatdate("YYYY-MM-DD", timestamp())} with Packer.")
 
-  # "win11" is Proxmox's type for Windows 11, Server 2022 and Server 2025. It also makes the cloud-init drive
+  # "win11" is Proxmox's type for Windows 11, Server 2022 and Server 2025 (so one type for every answer file). It also makes the cloud-init drive
   # a configdrive2 with the password in plain text, which is what cloudbase-init reads.
   os              = "win11"
   machine         = "q35"
@@ -122,7 +123,7 @@ source "proxmox-iso" "server-2025" {
       "${local.root}/files/sshd_config",
     ]
     cd_content = {
-      "autounattend.xml" = templatefile("${local.root}/answer-files/server-2025/autounattend.xml", {
+      "autounattend.xml" = templatefile("${local.root}/answer-files/${var.answer_file}/autounattend.xml", {
         build_password = local.build_password_xml
         image_name     = var.image_name
         time_zone      = var.time_zone
@@ -154,7 +155,7 @@ source "proxmox-iso" "server-2025" {
 }
 
 build {
-  sources = ["source.proxmox-iso.server-2025"]
+  sources = ["source.proxmox-iso.windows"]
 
   # The guest tools (drivers, agent) were installed at first logon; this restart finishes them.
   provisioner "windows-restart" {
