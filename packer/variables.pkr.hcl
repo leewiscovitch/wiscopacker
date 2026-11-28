@@ -130,6 +130,17 @@ variable "image_name" {
   description = "The edition to install: its name inside the ISO's sources/install.wim (wiminfo or dism /Get-WimInfo list them)."
 }
 
+variable "product_key" {
+  type        = string
+  default     = ""
+  description = "Windows 11 only: a key for Setup, for an ISO that holds several editions (the Media Creation Tool's) on a machine with no key of its own in the firmware (every VM). Microsoft's generic installation key of the edition picks it and activates nothing (Pro: VK7JG-NPHTM-C97JM-9MPGT-3V66T). Empty: no key (the evaluation ISOs need none)."
+
+  validation {
+    condition     = var.product_key == "" || can(regex("^([A-Z0-9]{5}-){4}[A-Z0-9]{5}$", var.product_key))
+    error_message = "The product_key must be empty or five groups of five letters and digits, e.g. AAAAA-BBBBB-CCCCC-DDDDD-EEEEE."
+  }
+}
+
 variable "build_password" {
   type        = string
   sensitive   = true

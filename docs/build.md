@@ -78,12 +78,15 @@ node's ISO storage, check its SHA-256 against the PC's, and give it as `windows_
 scp WindowsMediaCreation.iso root@pve1:/var/lib/vz/template/iso/windows-11.iso   # the storage "local"
 ssh root@pve1 sha256sum /var/lib/vz/template/iso/windows-11.iso                   # the same as on the PC
 packer build -var-file my.pkrvars.hcl -var answer_file=windows-11 \
-  -var windows_iso_file=local:iso/windows-11.iso -var 'image_name=Windows 11 Pro' ... packer/
+  -var windows_iso_file=local:iso/windows-11.iso -var 'image_name=Windows 11 Pro' \
+  -var product_key=VK7JG-NPHTM-C97JM-9MPGT-3V66T ... packer/
 ```
 
-That ISO holds every consumer edition (`Windows 11 Home`, `Windows 11 Pro`, ...): `image_name` picks one. No product
-key is given, so a Pro clone is not activated (a VM has no firmware key): it runs and updates, with a watermark and
-the personalisation settings locked. The Enterprise evaluation (Evaluation Center, a link and 90 days activated) is
+That ISO holds every consumer edition (`Windows 11 Home`, `Windows 11 Pro`, ...): `image_name` picks one. A VM has
+no key in its firmware, so Setup would stop at the product key page with nobody there to see it (Packer would wait
+out `ssh_timeout`): give `product_key` Microsoft's **generic installation key** of that edition (Pro:
+`VK7JG-NPHTM-C97JM-9MPGT-3V66T`, published by Microsoft for installing; it activates nothing). The clone is then not
+activated: it runs and updates, with a watermark and the personalisation settings locked. The Enterprise evaluation (Evaluation Center, a link and 90 days activated) is
 the other way.
 
 Why the general source and not a second one: the VM Windows 11 demands (UEFI with Secure Boot and Microsoft's

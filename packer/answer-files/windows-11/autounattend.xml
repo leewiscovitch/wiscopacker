@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Windows 11, installed with nobody at the console. The same as server-2025/autounattend.xml but for the
-  marked differences (virtio-win's "w11" folders, no Server Manager, the welcome screens' network demand and
-  automatic device encryption switched off in specialize). Explained pass by pass in docs/build.md.
+  marked differences (virtio-win's "w11" folders, the optional product key, no Server Manager, the welcome
+  screens' network demand and automatic device encryption switched off in specialize). The key is the one
+  if/endif directive (templatefile) in this file. Explained pass by pass in docs/build.md.
 
-  Packer fills in four values (templatefile): build_password, image_name, time_zone, cd_label. They are written
-  as a dollar sign and braces; nothing else in this file may use that form, or a percent sign before a brace.
+  Packer fills in five values (templatefile): build_password, image_name, product_key, time_zone, cd_label. They
+  are written as a dollar sign and braces; the key's if/endif as a percent sign and braces. Nothing else in this
+  file may use either form.
 -->
 <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
 
@@ -115,10 +117,17 @@
         </OSImage>
       </ImageInstall>
 
-      <!-- No product key: an evaluation ISO needs none. Setup asks only if it cannot go on without one. -->
+      <!--
+        The key (variable product_key), when given: an ISO of several editions in a VM (no key in the firmware)
+        would otherwise stop at the key page. Microsoft's generic installation key of the edition, which
+        activates nothing. Empty for an evaluation ISO. Setup asks only if it cannot go on.
+      -->
       <UserData>
         <AcceptEula>true</AcceptEula>
         <ProductKey>
+%{ if product_key != "" ~}
+          <Key>${product_key}</Key>
+%{ endif ~}
           <WillShowUI>OnError</WillShowUI>
         </ProductKey>
       </UserData>

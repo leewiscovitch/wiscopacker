@@ -129,6 +129,7 @@ source "proxmox-iso" "windows" {
       "autounattend.xml" = templatefile("${local.root}/answer-files/${var.answer_file}/autounattend.xml", {
         build_password = local.build_password_xml
         image_name     = var.image_name
+        product_key    = var.product_key
         time_zone      = var.time_zone
         cd_label       = local.build_cd_label
       })
