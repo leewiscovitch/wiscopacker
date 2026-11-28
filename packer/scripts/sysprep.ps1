@@ -112,12 +112,36 @@ try {
   #    it): its full path has spaces, and sysprep stopped with "Unable to parse command-line arguments" on
   #    /unattend:"C:\Program Files\...\Unattend.xml" as Start-Process passed it. Sysprep keeps its own copy
   #    (Windows\Panther), so the folder does not matter after this.
-  Remove-Item -Path "$sysprep_dir\Sysprep_succeeded.tag" -Force -ErrorAction SilentlyContinue
-  Write-Output "sysprep: running sysprep /generalize /oobe /quit (a few minutes)"
-  $run = Start-Process -FilePath "$sysprep_dir\sysprep.exe" -Wait -PassThru -WorkingDirectory (Split-Path $unattend) `
-    -ArgumentList "/generalize /oobe /quit /quiet /unattend:$(Split-Path $unattend -Leaf)"
+  #
+  #     An app updated for one user but not provisioned for all (Windows 11: the Store updates its apps in the
+  #     build account's background) stops sysprep with 0x80073cf2, and its log names each package ("Package
+  #     <full name> was installed for a user, but not provisioned for all users"). Then those packages are
+  #     removed for every user and sysprep runs again, at most three times in all. A Windows that sysprep
+  #     generalizes the first time (Server) is not touched.
+  $attempt = 0
+  while ($true) {
+    $attempt++
+    Remove-Item -Path "$sysprep_dir\Sysprep_succeeded.tag" -Force -ErrorAction SilentlyContinue
+    Write-Output "sysprep: running sysprep /generalize /oobe /quit (a few minutes), try $attempt"
+    $run = Start-Process -FilePath "$sysprep_dir\sysprep.exe" -Wait -PassThru -WorkingDirectory (Split-Path $unattend) `
+      -ArgumentList "/generalize /oobe /quit /quiet /unattend:$(Split-Path $unattend -Leaf)"
+    if ((Test-Path "$sysprep_dir\Sysprep_succeeded.tag") -and (Test-Generalized)) { break }
 
-  if (-not ((Test-Path "$sysprep_dir\Sysprep_succeeded.tag") -and (Test-Generalized))) {
+    $log = "$sysprep_dir\Panther\setupact.log"
+    $packages = @()
+    if (Test-Path $log) {
+      $packages = @(Select-String -Path $log -Pattern "Package (\S+) was installed for a user, but not provisioned for all users" |
+          ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
+    }
+    if ($attempt -lt 3 -and $packages.Count -gt 0) {
+      foreach ($package in $packages) {
+        Write-Output "sysprep: removing $package for every user (installed for a user, not provisioned)"
+        Remove-AppxPackage -Package $package -AllUsers
+      }
+      Remove-Item -Path $log -Force -ErrorAction SilentlyContinue
+      continue
+    }
+
     Write-Output "sysprep: sysprep.exe ended with exit code $($run.ExitCode) and did not generalize. The end of its error log:"
     foreach ($log in "$sysprep_dir\Panther\setuperr.log", "$sysprep_dir\Panther\setupact.log") {
       if ((Test-Path $log) -and (Get-Item $log).Length -gt 0) {
