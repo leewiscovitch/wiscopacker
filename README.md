@@ -9,7 +9,8 @@ nothing here is tied to one lab.
 
 **Status:** Windows Server 2025, with the desktop and as Server Core, built with Windows Update and cloned on
 Proxmox VE 9.2 (2026-11); the clone is managed over SSH with no console input, the Core clone included (the
-`sysprep.ps1` firewall fix is proved by a build and a fresh clone). Windows 11 follows.
+`sysprep.ps1` firewall fix is proved by a build and a fresh clone). Windows 11 (the same source, its own answer
+file: `docs/build.md` "Windows 11"): written, its first build to come.
 
 ## The AWS loop, mapped
 
@@ -50,4 +51,5 @@ Proxmox VE 9.2 (2026-11); the clone is managed over SSH with no console input, t
 - `docs/build.md`: the build step by step, why each step is there, what to check, what goes wrong
 - `packer/example.pkrvars.hcl`: the values to give; `packer/variables.pkr.hcl` describes each
 - Server Core: the same source with the Core edition's `image_name` (`docs/build.md` "Server Core")
+- Windows 11: `answer_file = "windows-11"`, its ISO and edition (`docs/build.md` "Windows 11")
 - `tests/run`: the checks before every commit

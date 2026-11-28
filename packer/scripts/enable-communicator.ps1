@@ -29,8 +29,8 @@ try {
     Write-Output "enable-communicator: could not set the network profile to private (going on): $_"
   }
 
-  # 2. The OpenSSH server. Windows Server 2025 has it installed and switched off; elsewhere it is a
-  #    capability that Windows downloads.
+  # 2. The OpenSSH server. Windows Server 2025 has it installed and switched off; elsewhere (Windows 11) it
+  #    is a capability that Windows downloads, so the build VM needs the internet here.
   $capability = Get-WindowsCapability -Online -Name "OpenSSH.Server*" | Select-Object -First 1
   if (-not $capability) {
     throw "this Windows has no capability named OpenSSH.Server"

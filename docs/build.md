@@ -1,6 +1,6 @@
 # The build, step by step
 
-What `packer build` does to make a Windows Server 2025 template, why each step is there, what to check, and what
+What `packer build` does to make a Windows Server 2025 or Windows 11 template, why each step is there, what to check, and what
 goes wrong. Status: a build without Windows Update runs through untouched (2026-11-17, about 17 minutes, three
 tries: the two sysprep fixes below); the build with updates and the first clone are still to come. What those
 must prove is marked "to prove".
@@ -21,7 +21,7 @@ cp packer/example.pkrvars.hcl my.pkrvars.hcl       # put in your values; the fil
 export PKR_VAR_proxmox_token_secret="..."          # the token's secret
 export PKR_VAR_build_password="$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24)"
 packer init packer/
-packer build -only "*.server-2025" -var-file my.pkrvars.hcl packer/
+packer build -var-file my.pkrvars.hcl packer/
 ```
 
 The build password is new for every build and written down nowhere. If it happens to lack an upper-case letter, a
@@ -34,14 +34,14 @@ The id (`vm_id`) must be free. The build never replaces a VM or a template: remo
 
 ### Server Core (no desktop)
 
-The same ISO and the same source (`server-2025`) build Server Core: give the Core edition's name as
+The same ISO and the same answer file (`answer_file = "server-2025"`) build Server Core: give the Core edition's name as
 `image_name`, and its own `vm_id` and `template_name`. In the Server 2025 evaluation ISO the four images are
 (display names, as Setup lists them): `Windows Server 2025 Standard Evaluation` (Core), the same with
 `(Desktop Experience)`, and the two Datacenter ones likewise. List them yourself with
 `wiminfo sources/install.wim` (or `dism /Get-WimInfo /WimFile:...`) on the mounted ISO.
 
 ```bash
-packer build -only "*.server-2025" -var-file my.pkrvars.hcl \
+packer build -var-file my.pkrvars.hcl \
   -var vm_id=9001 -var template_name=windows-server-2025-core \
   -var 'image_name=Windows Server 2025 Standard Evaluation' packer/
 ```
@@ -54,6 +54,40 @@ put sshd's firewall rule back to the private profile only (step 8, `sysprep.ps1`
 template's fresh clone answered SSH with no hand fix). A Core
 clone shows one device in error, the ICH9 HD Audio controller every q35 VM has: Core has no audio driver.
 Harmless.
+
+### Windows 11
+
+One source (`windows`) for every Windows: the variable `answer_file` says which answer file Setup reads (the folder
+under `packer/answer-files/`), `image_name` which edition of that ISO. Windows 11 is `answer_file = "windows-11"`
+with a Windows 11 ISO and one of its editions (in the Enterprise evaluation ISO: `Windows 11 Enterprise
+Evaluation`), its own `vm_id` and `template_name`:
+
+```bash
+packer build -var-file my.pkrvars.hcl \
+  -var answer_file=windows-11 -var vm_id=9002 -var template_name=windows-11 \
+  -var windows_iso_url=... -var windows_iso_checksum=sha256:... \
+  -var 'image_name=Windows 11 Enterprise Evaluation' packer/
+```
+
+Why the general source and not a second one: the VM Windows 11 demands (UEFI with Secure Boot and Microsoft's
+keys, TPM 2.0, 4 GB, 64 GB) is the one the Server source already made, so a second source would copy all of it
+to change one path. What differs is in the answer file (`windows-11/autounattend.xml`, the differences marked
+at its top):
+
+- the drivers from virtio-win's `w11` folders, not `2k25`
+- no Server Manager setting (there is none)
+- in specialize, two registry values read before the welcome screens: `BypassNRO` (what `oobe\bypassnro` sets: the
+  welcome screens never insist on the internet or a Microsoft account) and `PreventDeviceEncryption` (Windows 11
+  starts BitLocker's automatic device encryption by itself on a machine with a TPM, and sysprep refuses an
+  encrypted disk)
+- the build account stays the built-in Administrator, a local account; Windows 11 enables it because the answer
+  file gives it a password. The clone's own user comes from cloudbase-init, as on Server
+
+The scripts are the same. Two things only Windows 11 meets: the OpenSSH server is a capability Windows downloads
+at the first logon (Server 2025 has it installed), so the build VM needs the internet from the start; and the Store
+updates its apps for the logged-on build account, which makes sysprep stop with 0x80073cf2 ("installed for a user,
+but not provisioned for all users"): `sysprep.ps1` then removes the packages the log names and runs sysprep again
+(step 8).
 
 ## Versions
 
@@ -72,7 +106,7 @@ Read on 2026-11-17, each at the pinned version:
 Microsoft's unattend reference was not read page by page: the answer file uses only settings that
 `rgl/windows-vagrant`'s working Server 2025 file or cloudbase-init's own `Unattend.xml` also use.
 
-To bump a version: change the pin (`packer/plugins.pkr.hcl`, the `locals` of `packer/windows-server-2025.pkr.hcl`,
+To bump a version: change the pin (`packer/plugins.pkr.hcl`, the `locals` of `packer/windows.pkr.hcl`,
 your var file), read that version's docs for the arguments used here, run a build.
 
 ## The steps
@@ -123,18 +157,19 @@ Goes wrong: the prompt is missed (a slow node) and the VM sits in the firmware's
 Setup looks for a file of that name in the root of every drive and finds it on the small CD.
 
 - **windowsPE** (Setup itself): language; the VirtIO **SCSI and network drivers** from the `virtio-win` CD, folder
-  `2k25`, listed for the letters `D:`, `E:` and `F:` because the CDs' letters are not fixed; a GPT disk (EFI
+  `2k25` (Windows 11: `w11`), listed for the letters `D:`, `E:` and `F:` because the CDs' letters are not fixed; a GPT disk (EFI
   260 MB, MSR 16 MB, Windows to the end); the edition by its **name** in `install.wim`; no product key
 - **No recovery partition.** Setup would put it behind `C:`, and a clone with a bigger disk could then not grow
   `C:` into the new space. **Setup makes one anyway:** WinRE's agent shrinks `C:` by about 0.9 GB and puts WinRE
   in a new partition at the end (setup's log: `ShrinkOsPartition`; the first clone had `C:` stuck at 62.9 GB on an
   80 GB disk). `cleanup.ps1` removes it (step 8)
-- **specialize**: the time zone; no computer name, so Windows picks a random one (a clone gets its own in step 9)
+- **specialize**: the time zone; no computer name, so Windows picks a random one (a clone gets its own in step 9).
+  Windows 11 also gets `BypassNRO` and `PreventDeviceEncryption` here ("Windows 11" above)
 - **oobeSystem**: every welcome page skipped; the built-in `Administrator` gets the build password; one automatic
   logon; two commands at that logon (step 4)
 
 Goes wrong: "no drives found" or a question about where to install means the storage driver was not loaded (the
-`virtio-win` CD missing, or a version without `2k25`). A question about the edition means `image_name` does not
+`virtio-win` CD missing, or a version without `2k25` or `w11`). A question about the edition means `image_name` does not
 match a name in `install.wim` exactly (`wiminfo sources/install.wim`, or `dism /Get-WimInfo`).
 
 ### 4. First logon: the guest tools, then OpenSSH
@@ -227,8 +262,10 @@ would refuse, or the half-finished installation would be in every clone), then:
    it: a cumulative update that services the OpenSSH server puts Windows' own rule back (private only). The
    build never notices (its network is private); a clone's network starts public, and SSH times out
 4. disables the build account (the built-in `Administrator`)
-5. runs `sysprep /generalize /oobe /quit /unattend:<that file>` and checks that Windows is generalized; if not,
-   it prints the end of sysprep's error log and the build fails
+5. runs `sysprep /generalize /oobe /quit /unattend:<that file>` and checks that Windows is generalized. If not,
+   and sysprep's log names packages "installed for a user, but not provisioned for all users" (0x80073cf2, the
+   Store's updates on Windows 11), it removes those packages for every user and runs sysprep again, three tries
+   in all, each line in the build's log; otherwise it prints the end of sysprep's error log and the build fails
 6. removes sshd's host keys, so every clone makes its own, and what Packer left in the temp folder
 
 **`/quit`, not `/shutdown`:** with `/shutdown` the VM would switch off under the running script and a failed
@@ -237,7 +274,8 @@ through the API. Packer is told not to connect again after this script (`skip_cl
 disabled.
 
 Goes wrong: sysprep fails. The cause is in `C:\Windows\System32\Sysprep\Panther\setuperr.log` (the build prints its
-end). On Server it is nearly always a pending restart or an update still installing.
+end). On Server it is nearly always a pending restart or an update still installing; on Windows 11 also an app package
+the retries could not clear (its name is in the printed log).
 
 ### 9. Template, and what a clone does with it
 
