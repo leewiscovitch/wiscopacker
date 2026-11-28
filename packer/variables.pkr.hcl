@@ -84,12 +84,25 @@ variable "vlan_tag" {
 
 variable "windows_iso_url" {
   type        = string
-  description = "The Windows ISO. The node downloads it itself."
+  default     = ""
+  description = "The Windows ISO. The node downloads it itself (into iso_storage, once). Leave empty when windows_iso_file is given."
 }
 
 variable "windows_iso_checksum" {
   type        = string
-  description = "Its checksum, e.g. sha256:<64 hex digits>."
+  default     = ""
+  description = "Its checksum, e.g. sha256:<64 hex digits>. Checked by the node after the download; not used with windows_iso_file."
+}
+
+variable "windows_iso_file" {
+  type        = string
+  default     = ""
+  description = "Instead of windows_iso_url: an ISO already in a Proxmox storage of the node, as a volume id, e.g. local:iso/windows-11.iso. For an ISO with no download link (Microsoft's Media Creation Tool builds it on a PC): copy it there first and check its checksum yourself. When given, windows_iso_url and windows_iso_checksum are ignored."
+
+  validation {
+    condition     = var.windows_iso_file == "" || can(regex("^[A-Za-z0-9][A-Za-z0-9._-]*:iso/[^/]+\\.iso$", var.windows_iso_file))
+    error_message = "The windows_iso_file must be a volume id such as local:iso/windows-11.iso."
+  }
 }
 
 variable "virtio_iso_url" {

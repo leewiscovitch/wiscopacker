@@ -89,13 +89,16 @@ source "proxmox-iso" "windows" {
 
   # --- Three CDs, all SATA: q35 has two IDE slots only, and Windows Setup reads SATA without a driver.
   # All three are taken out of the template at the end.
+  # By URL (the node downloads it) or, with windows_iso_file, a volume already in the node's storage. null leaves
+  # an argument unset, so the plugin sees one way only.
   boot_iso {
     type             = "sata"
     index            = "0"
-    iso_url          = var.windows_iso_url
-    iso_checksum     = var.windows_iso_checksum
+    iso_file         = var.windows_iso_file != "" ? var.windows_iso_file : null
+    iso_url          = var.windows_iso_file != "" ? null : var.windows_iso_url
+    iso_checksum     = var.windows_iso_file != "" ? null : var.windows_iso_checksum
     iso_storage_pool = var.iso_storage
-    iso_download_pve = true
+    iso_download_pve = var.windows_iso_file == ""
     unmount          = true
   }
 

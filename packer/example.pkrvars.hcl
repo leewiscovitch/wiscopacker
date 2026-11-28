@@ -20,6 +20,9 @@ bridge             = "vmbr0"
 # this one; Microsoft replaces it with a newer build now and then). Check the checksum of what you download.
 windows_iso_url      = "https://software-static.download.prss.microsoft.com/dbazure/998969d5-f34g-4e03-ac9d-1f9786c66749/26100.32230.260111-0550.lt_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso"
 windows_iso_checksum = "sha256:7b052573ba7894c9924e3e87ba732ccd354d18cb75a883efa9b900ea125bfd51"
+# Or an ISO with no download link (Windows 11 from the Media Creation Tool), copied into the node's storage first;
+# the two lines above are then left out:
+# windows_iso_file = "local:iso/windows-11.iso"
 # Which Windows: the answer file's folder (server-2025 or windows-11); image_name is an edition of that Windows.
 answer_file = "server-2025"
 # Server Core instead: "Windows Server 2025 Standard Evaluation" (no "(Desktop Experience)"), with its own vm_id

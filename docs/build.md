@@ -59,8 +59,8 @@ Harmless.
 
 One source (`windows`) for every Windows: the variable `answer_file` says which answer file Setup reads (the folder
 under `packer/answer-files/`), `image_name` which edition of that ISO. Windows 11 is `answer_file = "windows-11"`
-with a Windows 11 ISO and one of its editions (in the Enterprise evaluation ISO: `Windows 11 Enterprise
-Evaluation`), its own `vm_id` and `template_name`:
+with a Windows 11 ISO and one of its editions (`Windows 11 Pro` in the Media Creation Tool's ISO, `Windows 11
+Enterprise Evaluation` in the evaluation ISO), its own `vm_id` and `template_name`:
 
 ```bash
 packer build -var-file my.pkrvars.hcl \
@@ -68,6 +68,23 @@ packer build -var-file my.pkrvars.hcl \
   -var windows_iso_url=... -var windows_iso_checksum=sha256:... \
   -var 'image_name=Windows 11 Enterprise Evaluation' packer/
 ```
+
+**Which ISO.** Microsoft's Windows 11 ISOs by browser are refreshed rarely; the **Media Creation Tool** fetches the
+newest `install.esd` when it runs and builds the ISO on a Windows PC, so it has no download link. Copy it into the
+node's ISO storage, check its SHA-256 against the PC's, and give it as `windows_iso_file` (a volume id) instead of
+`windows_iso_url` and `windows_iso_checksum`:
+
+```bash
+scp WindowsMediaCreation.iso root@pve1:/var/lib/vz/template/iso/windows-11.iso   # the storage "local"
+ssh root@pve1 sha256sum /var/lib/vz/template/iso/windows-11.iso                   # the same as on the PC
+packer build -var-file my.pkrvars.hcl -var answer_file=windows-11 \
+  -var windows_iso_file=local:iso/windows-11.iso -var 'image_name=Windows 11 Pro' ... packer/
+```
+
+That ISO holds every consumer edition (`Windows 11 Home`, `Windows 11 Pro`, ...): `image_name` picks one. No product
+key is given, so a Pro clone is not activated (a VM has no firmware key): it runs and updates, with a watermark and
+the personalisation settings locked. The Enterprise evaluation (Evaluation Center, a link and 90 days activated) is
+the other way.
 
 Why the general source and not a second one: the VM Windows 11 demands (UEFI with Secure Boot and Microsoft's
 keys, TPM 2.0, 4 GB, 64 GB) is the one the Server source already made, so a second source would copy all of it
